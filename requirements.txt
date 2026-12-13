@@ -1,5 +1,5 @@
 Django>=5.2,<5.3
 djangorestframework>=3.16,<4
-gunicorn>=23,<26
+gunicorn>=25.1,<26
 psycopg[binary]>=3.2,<4
 whitenoise>=6.8,<7

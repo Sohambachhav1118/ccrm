@@ -92,4 +92,4 @@ class PulseTests(CrmTestCase):
     def test_opening_a_college_refreshes_yesterdays_score(self):
         College.objects.filter(pk=self.college.pk).update(pulse=99, pulse_on=self.ago(1))
         self.client.force_login(self.viewer)
-        self.assertContains(self.client.get(self.college.get_absolute_url()), "<b>25</b>")
+        self.assertEqual(self.screen(self.college.get_absolute_url())["pulse"]["score"], 25)

@@ -171,14 +171,3 @@ def get_area(slug):
         return AREAS[slug]
     except KeyError:
         raise Http404("No such area") from None
-
-
-def navigation(request):
-    user = getattr(request, "user", None)
-    if user is None or not user.is_authenticated:
-        return {}
-    groups = {}
-    for area in AREAS.values():
-        if area.allows(user, "view"):
-            groups.setdefault(area.group, []).append(area)
-    return {"nav_groups": groups}

@@ -36,6 +36,23 @@ refuses to run outside debug mode, because the demo password is published here.
 
 Run the tests with `.venv/bin/python manage.py test --buffer`.
 
+Python is all you need. The screens are written in React, and the built file, `crm/static/crm/app.js`, comes with the
+project.
+
+### Changing the front end
+
+The source is in `frontend/`. You need Node 22.22.2 or later in the 22 series, 24.15 or later in the 24 series, or
+26 and later. Node 20.19 can build the app but not run its tests.
+
+```bash
+cd frontend && npm install
+npm run dev      # rebuilds each time you save; reload the page to see it
+npm run build    # builds once
+npm test
+```
+
+Keep Django running as above while you work. Both build commands write `crm/static/crm/app.js`.
+
 ## Five-minute tour
 
 1. Sign in as `coordinator`. **Today** puts partner colleges on a year planner, weakest first. Long gaps are the ones
@@ -62,11 +79,13 @@ Run the tests with `.venv/bin/python manage.py test --buffer`.
 | If two people edit the same record, the second is told; nobody's work is silently overwritten. `/admin/` does not check this | `crm/forms.py` |
 | Each request is one database transaction, so a failure part way saves nothing | `ATOMIC_REQUESTS` |
 | A college that has records cannot be deleted | `PROTECT` foreign keys |
-| Roles are checked on the server for every page and every save | `crm/views.py`, `crm/roles.py` |
-| In the app and the API, a signed copy must be PDF, .docx, PNG or JPEG, up to 10 MB, and its first bytes must match that type. It can only be opened through a page that checks the role | `crm/forms.py`, `crm/views.py` |
+| Roles are checked on the server each time a screen asks for data and on every save | `crm/screens.py`, `crm/roles.py` |
+| In the app and the API, a signed copy must be PDF, .docx, PNG or JPEG, up to 10 MB, and its first bytes must match that type. It can only be opened through an address that checks the role | `crm/forms.py`, `crm/screens.py` |
 | The API saves through the same forms as the screens, so the same rules hold. A change based on an old copy is refused | `crm/api.py` |
 | Text that a spreadsheet would run as a formula is made safe in every CSV download | `crm/reports.py` |
-| 104 automated tests, passing on both SQLite and PostgreSQL 16 | `crm/tests/` |
+| The browser is told to run only this app's own scripts, so text typed into a record can never run as code | `config/csp.py` |
+| 113 automated tests of the server, passing on both SQLite and PostgreSQL 16 | `crm/tests/` |
+| 14 automated tests of the React screens | `frontend/` |
 
 ### Scalability
 
@@ -85,14 +104,14 @@ Apple-silicon laptop. These are local figures with no network delay, not a promi
 
 | Page | Median | 95th percentile |
 |---|---|---|
-| Today, with the planner | 24 ms | 25 ms |
-| Colleges list | 7 ms | 8 ms |
-| College search, two words | 12 ms | 12 ms |
-| Contacts, page 400 | 15 ms | 15 ms |
-| One college with all its records | 26 ms | 28 ms |
-| Reports | 17 ms | 17 ms |
-| API, first page of colleges | 4 ms | 5 ms |
-| 300 requests, 30 at a time | 241 requests a second, no failures | 223 ms |
+| Today, with the planner | 23 ms | 24 ms |
+| Colleges list | 5 ms | 6 ms |
+| College search, two words | 9 ms | 9 ms |
+| Contacts, page 400 | 13 ms | 14 ms |
+| One college with all its records | 26 ms | 30 ms |
+| Reports | 17 ms | 18 ms |
+| API, first page of colleges | 5 ms | 6 ms |
+| 300 requests, 30 at a time | 205 requests a second, no failures | 264 ms |
 
 Try it yourself with `manage.py seed_demo --reset --colleges 5000`.
 
@@ -154,7 +173,7 @@ curl -s http://localhost:8000/api/contacts/ -H "Authorization: Token $TOKEN" \
 
 | Request | Does |
 |---|---|
-| `POST /api/token/` | Swaps a username and password for a token. Limited to 10 a minute |
+| `POST /api/token/` | Swaps a username and password for a token. Limited to 10 tries a minute from one address, counted together with the sign-in page |
 | `GET /api/` | Lists the areas your role can view |
 | `GET /api/<area>/` | Lists records. Takes `q`, `college`, `view`, the area's filters, `page` and `size` |
 | `POST /api/<area>/` | Adds a record. Everything except a college needs a `college` id |
@@ -164,7 +183,8 @@ curl -s http://localhost:8000/api/contacts/ -H "Authorization: Token $TOKEN" \
 
 Send JSON or form data; a signed copy goes as a multipart `document` field. A `PATCH` with an old `updated_at` is
 answered 409, so read the record again and retry. Lists include closed and finished records unless you pass a `view`,
-such as `view=open`. There is no delete.
+such as `view=open`. There is no delete. The addresses under `/api/screens/` and `/api/session/` belong to the app's own
+pages. They use the browser's sign-in, not a token.
 
 **Why token login and not JWT.** Each request looks the token up, so deleting it at `/admin/` or deactivating the account
 ends access at once, while a JWT normally works until it expires.
@@ -172,16 +192,19 @@ ends access at once, while a JWT normally works until it expires.
 ## How it is built
 
 ```
-Browser ── HTML forms and links, one stylesheet, no JavaScript build
+Browser ── React screens, one stylesheet; JSON from /api/screens/, with the sign-in in a cookie
 Scripts ── JSON over the REST API, with a token
    │
 Django 5.2 LTS, with Django REST framework for the API
    ├─ crm/areas.py    one description per area: columns, search, filters, form fields, saved views
    ├─ crm/listing.py  search, filters and saved views, shared by the screens, the downloads and the API
    ├─ crm/forms.py    one form for every area, with the checks on uploads and on two people editing at once
-   ├─ crm/views.py    one list, one detail and one form screen that read those descriptions, plus the dashboard
-   ├─ crm/api.py      the same areas as JSON, through the same forms and roles
-   ├─ crm/reports.py  the reports page and the CSV downloads
+   ├─ crm/screens.py  what each screen shows and does, as JSON: one list, one detail and one form for every area,
+   │                  plus Today, reports, the activity log and sign-in
+   ├─ crm/show.py     how a date, a status, a link or a form field reads on screen
+   ├─ crm/urls.py     the address of each page and of its data
+   ├─ crm/api.py      the same areas as JSON for other systems, through the same forms and roles
+   ├─ crm/reports.py  the figures on the reports page and the CSV downloads
    ├─ crm/models.py   tables, rules, constraints and indexes
    ├─ crm/pulse.py    the score, its reasons and the suggested step
    ├─ crm/planner.py  where each record sits on the twelve-month planner
@@ -190,16 +213,27 @@ Django 5.2 LTS, with Django REST framework for the API
    │
 SQLite on a laptop, PostgreSQL in production (set DATABASE_URL)
 Signed copies in a folder on disk (set CCRM_MEDIA_ROOT)
+
+frontend/src/         the React source, built into crm/static/crm/app.js
+   ├─ app.jsx         reads the address, asks Django for that screen and picks the component that draws it
+   ├─ api.js          the one place that talks to Django
+   ├─ parts.jsx       pieces that several screens share, such as tables, badges and the planner
+   ├─ Shell.jsx       the menu and everything around a screen
+   ├─ SignIn.jsx      the sign-in page
+   └─ screens/        one component for each kind of screen
 ```
 
-**Why Django with server-rendered pages.** The job is forms, lists, permissions and linked records. Django supplies
-sign-in, roles, validation, migrations and tests, so nearly all the code here is about colleges. A Python API with a
-separate JavaScript front end would mean two codebases and two sets of validation for the same screens.
+**Why React with Django.** React draws the screens. Changing a filter or opening a record updates the page without
+reloading it. Django holds every rule: forms, roles, scores, dates and wording. A rule is written once, and React shows
+what Django decided. Each page has one address, such as `/colleges/5/`, and its data sits at the same address under
+`/api/screens/`. The sign-in is a cookie that scripts on the page cannot read, so no token sits in the browser. The cost is
+a second language and a build step for anyone who changes the screens.
 
 **Adding an area** takes a model whose `area` is the new address, its name in `TRACKED` in `models.py` (for the activity
 log and `/admin/`), a migration, one entry in `areas.py` and its name in `roles.py`. It then has list, search, filter, view
-and edit screens, a CSV download and API addresses. Roles already in a database are left alone, so grant them the new
-permissions at `/admin/`.
+and edit screens, a place in the menu, a CSV download and API addresses. The React code does not change, because the
+shared screens draw whatever Django describes. Use an icon that is already in `crm/static/crm/icons.svg`, or add one
+there. Roles already in a database are left alone, so grant them the new permissions at `/admin/`.
 
 ```
 College ─┬─ Contact
@@ -269,9 +303,11 @@ below it: someone has been in touch. The page is public, so it uses invented exa
 
 - The Dockerfile has not been built, because Docker was not available on the development machine. The same production
   settings were run with gunicorn and PostgreSQL directly.
-- The sign-in page is not rate limited. The API token limit is counted separately in each web process, so three workers
-  can allow up to 30 tries a minute from one address. Limit both at the proxy, or add `django-axes`, before opening it to
-  the internet.
+- The sign-in page and `/api/token/` share one limit of 10 tries a minute from each address. Correct passwords count too, so
+  a busy office behind one address can reach it. Each web process keeps its own count, so three workers can allow up to 30.
+  The separate sign-in page at `/admin/` has no limit. Limit all three at the proxy, or add `django-axes`, before opening
+  the app to the internet.
+- The app needs JavaScript. Without it, a page only says so.
 - The app does not send email or reminders. Today is the reminder.
 - Signed copies that are replaced or removed stay on disk. Uploads are not scanned for viruses.
 - API tokens do not expire on their own, though changing a password ends that person's token. CSV downloads need a browser sign-in, not a token.

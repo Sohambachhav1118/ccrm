@@ -1,0 +1,16 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CCRM</title>
+  <link rel="preload" href="{% static 'crm/fonts/instrument-sans-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'crm/app.css' %}">
+  <link rel="icon" href="{% static 'crm/icon.svg' %}" type="image/svg+xml">
+  <script type="module" src="{% static 'crm/app.js' %}"></script>
+</head>
+<body>
+<div id="root" data-icons="{% static 'crm/icons.svg' %}"></div>
+<noscript><p class="alone">This app needs JavaScript. Turn it on, then reload the page.</p></noscript>
+</body>
+</html>

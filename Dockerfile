@@ -9,4 +9,4 @@ RUN CCRM_DEBUG=0 CCRM_SECRET_KEY=build-only python manage.py collectstatic --noi
 VOLUME /app/media
 USER ccrm
 EXPOSE 8000
-CMD ["gunicorn", "config.wsgi", "--bind", "0.0.0.0:8000", "--workers", "3", "--threads", "4", "--access-logfile", "-"]
+CMD ["gunicorn", "config.wsgi", "--bind", "0.0.0.0:8000", "--workers", "3", "--threads", "4", "--no-control-socket", "--access-logfile", "-"]

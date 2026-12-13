@@ -6,3 +6,4 @@ staticfiles/
 .env
 .DS_Store
 media/
+node_modules/

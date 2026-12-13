@@ -57,8 +57,9 @@ class DownloadTests(CrmTestCase):
 
     def test_no_role_no_download(self):
         self.client.force_login(self.roleless)
-        for url in ("/contacts/download/", "/reports/", "/reports/?download=1"):
+        for url in ("/contacts/download/", f"/reports/download/?start={self.ago(30)}&end={self.today}"):
             self.assertEqual(self.client.get(url).status_code, 403)
+        self.screen("/reports/", status=403)
 
 
 class ReportTests(CrmTestCase):
@@ -66,8 +67,7 @@ class ReportTests(CrmTestCase):
         self.client.force_login(self.manager)
 
     def tables(self, **period):
-        page = self.client.get("/reports/", period)
-        return {title: rows for title, _, _, rows in page.context["tables"]}
+        return {table["title"]: table["rows"] for table in self.screen("/reports/", period)["tables"]}
 
     def test_figures(self):
         self.mou()
@@ -92,10 +92,17 @@ class ReportTests(CrmTestCase):
     def test_period_is_respected_and_checked(self):
         self.engagement()
         self.assertEqual(self.tables(start=self.ago(10), end=self.today)["Student programmes"], [])
-        for start, end in ((self.today, self.ago(1)), ("junk", self.today), ("", ""), ("0001-01-01", self.today),
-                           (self.today, "9999-12-31")):
-            self.assertEqual(self.client.get("/reports/", {"start": start, "end": end}).status_code, 422)
+        junk = "Choose two real dates."
+        for start, end, message in (
+            (self.today, self.ago(1), "The first date must come before the last."), ("junk", self.today, junk),
+            ("", "", junk), ("0001-01-01", self.today, junk), (self.today, "9999-12-31", junk),
+        ):
+            with self.subTest(f"{start} {end}"):
+                page = self.screen("/reports/", {"start": start, "end": end}, 422)
+                self.assertEqual((page["errors"], page["tables"]), ([message], []))
+                self.assertEqual(self.client.get(page["download"], {"start": start, "end": end}).status_code, 404)
 
     def test_report_downloads(self):
-        response = self.client.get("/reports/", {"start": self.ago(30), "end": self.today, "download": 1})
+        address = self.screen("/reports/")["download"]
+        response = self.client.get(address, {"start": self.ago(30), "end": self.today})
         self.assertIn("Student programmes", b"".join(response.streaming_content).decode())

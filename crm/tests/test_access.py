@@ -1,6 +1,7 @@
 from io import StringIO
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.management import CommandError, call_command
 from django.db import connection
 from django.test import override_settings
@@ -14,28 +15,43 @@ from .base import CrmTestCase
 
 
 class AccessTests(CrmTestCase):
+    def setUp(self):
+        cache.clear()  # tries at signing in are counted across tests
+
     def test_everything_needs_sign_in_except_the_health_check(self):
         for url in ("/", "/colleges/", f"/colleges/{self.college.pk}/", "/activity/", "/followups/new/"):
+            with self.subTest(url):
+                self.assertEqual(self.screen(url, status=401), {"detail": "Sign in first."})
+        for url in ("/colleges/download/", "/reports/download/", "/mous/1/signed-copy/"):
             self.assertRedirects(self.client.get(url), f"/sign-in/?next={url}")
         self.assertEqual(self.client.get("/healthz").content, b"ok")
 
     def test_sign_in_and_out(self):
-        bad = self.client.post("/sign-in/", {"username": "viewer", "password": "wrong"})
-        self.assertContains(bad, "do not match an active account")
-        self.assertRedirects(self.client.post("/sign-in/", {"username": "viewer", "password": "test-only"}), "/")
-        self.assertRedirects(self.client.post("/sign-out/"), "/sign-in/")
+        bad = self.client.post("/api/session/", {"username": "viewer", "password": "wrong"})
+        self.assertEqual(self.answer(bad, 400), {
+            "detail": "That username and password do not match an active account."})
+        self.screen("/", status=401)
+        good = self.client.post("/api/session/", {"username": "viewer", "password": "test-only"})
+        self.assertEqual(self.answer(good, 200)["user"]["name"], "Viewer")
+        self.screen("/")
+        self.assertIsNone(self.answer(self.client.delete("/api/session/"), 200)["user"])
+        self.screen("/", status=401)
 
     def test_sign_in_page_reads_nothing_from_the_database(self):
         with CaptureQueriesContext(connection) as queries:
-            page = self.client.get("/sign-in/")
-        self.assertContains(page, "have gone quiet")
+            self.assertEqual(self.client.get("/sign-in/").status_code, 200)
+            session = self.answer(self.client.get("/api/session/"), 200)
+        self.assertWritten("have gone quiet")
+        self.assertEqual([c["name"] for c in session["sample"]["colleges"]],
+                         ["Kaveri Valley", "Blue Hills", "Deccan Lakeside"])
         self.assertEqual([q["sql"] for q in queries if "SELECT" in q["sql"]], [])
 
     def test_demo_shortcuts_exist_only_in_debug_mode(self):
         self.assertNotContains(self.client.get("/sign-in/?as=manager"), "manager")
+        self.assertNotContains(self.client.get("/api/session/"), "manager")
         with override_settings(DEBUG=True):
-            self.assertContains(self.client.get("/sign-in/?as=manager"), 'value="manager"')
-            self.assertNotContains(self.client.get("/sign-in/?as=admin"), 'value="admin"')
+            session = self.answer(self.client.get("/api/session/"), 200)
+            self.assertEqual(session["demo_accounts"], ["manager", "coordinator", "viewer"])
 
     def test_what_each_role_may_add(self):
         everything = set(AREAS)
@@ -48,26 +64,33 @@ class AccessTests(CrmTestCase):
             self.client.force_login(user)
             for slug in AREAS:
                 with self.subTest(f"{user} {slug}"):
-                    self.assertEqual(self.client.get(f"/{slug}/").status_code, 200)
-                    status = self.client.get(f"/{slug}/new/", {"college": self.college.pk}).status_code
-                    self.assertEqual(status, 200 if slug in allowed else 403)
+                    self.assertEqual(self.screen(f"/{slug}/")["can_add"], slug in allowed)
+                    self.screen(f"/{slug}/new/", {"college": self.college.pk}, 200 if slug in allowed else 403)
 
     def test_viewer_cannot_change_anything_by_posting(self):
         followup = self.followup()
         self.client.force_login(self.viewer)
-        self.assertEqual(self.client.post(f"/followups/{followup.pk}/complete/", {"outcome": "x"}).status_code, 403)
-        self.assertEqual(self.client.post(f"/followups/{followup.pk}/edit/", {}).status_code, 403)
-        self.assertNotContains(self.client.get(followup.get_absolute_url()), "Mark done")
+        self.send(f"/followups/{followup.pk}/complete/", {"outcome": "x"}, 403)
+        self.send(f"/followups/{followup.pk}/edit/", {}, 403)
+        followup.refresh_from_db()
+        self.assertEqual(followup.status, "open")
+        page = self.screen(followup.get_absolute_url())
+        self.assertEqual((page["can_finish"], page["can_change"]), (False, False))
+        self.client.force_login(self.manager)
+        self.assertTrue(self.screen(followup.get_absolute_url())["can_finish"])
+        self.assertWritten("Mark done")
 
     def test_only_managers_read_the_activity_log(self):
         for user, status in ((self.manager, 200), (self.coordinator, 403), (self.viewer, 403)):
             self.client.force_login(user)
-            self.assertEqual(self.client.get("/activity/").status_code, status)
+            self.screen("/activity/", status=status)
+            # The same entries are shown under each record, to the same people.
+            self.assertEqual(self.screen(self.college.get_absolute_url())["history"] is not None, status == 200)
 
     def test_someone_without_a_role_sees_nothing(self):
         self.client.force_login(self.roleless)
         for url in ("/", "/colleges/", self.college.get_absolute_url()):
-            self.assertContains(self.client.get(url), "Your role does not allow this", status_code=403)
+            self.assertEqual(self.screen(url, status=403), {"detail": "Your role does not allow this"})
 
 
 class DashboardTests(CrmTestCase):
@@ -86,42 +109,49 @@ class DashboardTests(CrmTestCase):
         self.event(days=5, status="cancelled")
         waiting = self.enquiry()
         self.enquiry(status="closed", resolution="x")
-        context = self.client.get("/").context
-        self.assertEqual(list(context["followups"]), [late, soon])
-        self.assertEqual((context["followup_count"], context["overdue_count"]), (2, 1))
-        self.assertEqual(list(context["mous"]), [expiring])
-        self.assertEqual(list(context["events"]), [upcoming])
-        self.assertEqual(list(context["enquiries"]), [waiting])
+        page = self.screen("/")
+        self.assertShows(page["followups"], late, soon)
+        self.assertEqual([(f["when"], f["late"]) for f in page["followups"]], [("2 days late", True), ("In 7 days", False)])
+        self.assertEqual((page["followup_count"], page["overdue_count"]), (2, 1))
+        self.assertShows(page["mous"], expiring)
+        self.assertShows(page["events"], upcoming)
+        self.assertShows(page["enquiries"], waiting)
 
     def test_weakest_partners_come_with_a_next_step(self):
-        (item,) = self.client.get("/").context["care"]
-        self.assertEqual((item["college"], item["step"]["key"]), (self.college, "contact"))
-        self.assertContains(self.client.get("/"), "Check in with the college")
+        (item,) = care = self.screen("/")["care"]
+        self.assertShows(care, self.college)
+        self.assertEqual((item["reason"], item["step"]["text"]),
+                         ("No completed follow-up or event yet", "Check in with the college"))
+        form = self.screen(item["step"]["to"])
+        self.assertEqual((form["title"], self.filled(form)["subject"]), ("Add follow-up", "Check in with the college"))
 
     def test_each_role_sees_only_the_actions_it_has(self):
         for user, may_plan in ((self.manager, True), (self.coordinator, True), (self.viewer, False)):
             with self.subTest(user.username):
                 self.client.force_login(user)
-                page = self.client.get("/")
-                self.assertContains(page, "Kaveri Institute")
-                for action in ("Add follow-up", "Check in with the college"):
-                    (self.assertContains if may_plan else self.assertNotContains)(page, action)
+                page = self.screen("/")
+                self.assertEqual([c["name"] for c in page["care"]], ["Kaveri Institute"])
+                self.assertEqual(page["can_plan"], may_plan)
+                self.assertEqual("Check in with the college" in str(page), may_plan)
+        self.assertWritten("Add follow-up")
 
     def test_mine_hides_other_peoples_work(self):
         self.followup()
         own = self.followup(assigned_to=self.manager)
-        self.assertEqual(list(self.client.get("/?who=me").context["followups"]), [own])
+        self.assertShows(self.screen("/?who=me")["followups"], own)
 
     def test_monthly_chart_counts_students(self):
         self.engagement(starts_on=self.today, participated=20)
         self.engagement(starts_on=self.today, participated=5, selected=0)
         self.engagement(starts_on=self.today, status="cancelled")
-        months = self.client.get("/").context["months"]
-        self.assertEqual((len(months), months[-1]["total"]), (12, 25))
+        page = self.screen("/")
+        self.assertEqual((len(page["months"]), page["months"][-1]["total"], page["student_total"]), (12, 25, 25))
 
     def test_works_with_no_data(self):
         College.objects.all().delete()
-        self.assertContains(self.client.get("/"), "No partner colleges to score yet")
+        page = self.screen("/")
+        self.assertEqual((page["care"], page["partner_count"]), ([], 0))
+        self.assertWritten("No partner colleges to score yet")
 
 
 class DemoDataTests(CrmTestCase):
@@ -148,8 +178,8 @@ class DemoDataTests(CrmTestCase):
                 record.full_clean()
         self.client.force_login(self.manager)
         for college in College.objects.all():
-            self.assertEqual(self.client.get(college.get_absolute_url()).status_code, 200)
-        page = self.client.get(reverse("dashboard")).context
+            self.screen(college.get_absolute_url())
+        page = self.screen(reverse("dashboard"))
         for name in ("care", "followups", "mous", "events", "enquiries"):
             self.assertTrue(page[name], name)
 

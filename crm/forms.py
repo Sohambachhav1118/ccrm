@@ -34,10 +34,6 @@ class DateTimeInput(forms.DateTimeInput):
         super().__init__(format="%Y-%m-%dT%H:%M", **kwargs)
 
 
-class FileInput(forms.ClearableFileInput):
-    template_name = "crm/_file.html"
-
-
 class RecordForm(forms.ModelForm):
     """Base for every area. The college is set by the view, never by the form."""
 
@@ -54,7 +50,7 @@ class RecordForm(forms.ModelForm):
             elif isinstance(field, forms.DateField):
                 field.widget = DateInput()
             elif isinstance(field, forms.FileField):
-                field.widget = FileInput(attrs={"accept": ",".join(SIGNATURES)})
+                field.widget = forms.ClearableFileInput(attrs={"accept": ",".join(SIGNATURES)})
                 field.error_messages["contradiction"] = "Choose a new file or tick Remove, not both."
             elif isinstance(field, forms.ModelChoiceField):
                 if field.queryset.model is get_user_model():

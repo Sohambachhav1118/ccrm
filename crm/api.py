@@ -20,7 +20,7 @@ from .areas import AREAS, get_area
 from .forms import form_for
 from .listing import narrow
 from .models import College
-from .views import signed_copy
+from .screens import signed_copy
 
 ACTIONS = {"GET": "view", "HEAD": "view", "OPTIONS": "view", "POST": "add", "PATCH": "change"}
 

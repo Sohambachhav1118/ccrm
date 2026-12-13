@@ -22,15 +22,18 @@ class DocumentTests(CrmTestCase):
         self.addCleanup(settings.disable)
         self.client.force_login(self.manager)
 
-    def add(self, name="signed mou.pdf", content=PDF, **extra):
-        return self.client.post(f"/mous/new/?college={self.college.pk}", {
+    def add(self, name="signed mou.pdf", content=PDF, status=200):
+        return self.send(f"/mous/new/?college={self.college.pk}", {
             "reference": "MOU-9", "title": "Labs", "status": "draft", "starts_on": self.today,
-            "expires_on": self.ahead(365), "document": SimpleUploadedFile(name, content), **extra})
+            "expires_on": self.ahead(365), "document": SimpleUploadedFile(name, content)}, status)
 
     def test_upload_then_download(self):
-        self.assertEqual(self.add().status_code, 302)
+        answer = self.add()
         mou = MoU.objects.get()
-        self.assertContains(self.client.get(mou.get_absolute_url()), "signed mou.pdf")
+        self.assertEqual(answer["go"], mou.get_absolute_url())
+        page = self.screen(mou.get_absolute_url())
+        self.assertIn({"text": "signed mou.pdf", "href": reverse("document", args=[mou.pk])},
+                      [detail["value"] for detail in page["details"]])
         self.assertNotIn("signed", mou.document.name)
         response = self.client.get(reverse("document", args=[mou.pk]))
         self.assertEqual(b"".join(response.streaming_content), PDF)
@@ -44,13 +47,16 @@ class DocumentTests(CrmTestCase):
             ("big.pdf", PDF + b"0" * (10 * 1024 * 1024), "larger than 10 MB"),
         ):
             with self.subTest(name):
-                self.assertContains(self.add(name, content), message, status_code=422)
+                self.assertSentBack(self.add(name, content, 422), message, "document")
         self.assertFalse(MoU.objects.exists())
         self.assertEqual([p for p in self.folder.rglob("*") if p.is_file()], [])
 
     def test_a_link_cannot_attach_a_file(self):
         (self.folder / "other.html").write_text("x")
-        self.client.post(f"/mous/new/?college={self.college.pk}&document=other.html", {
+        address = f"/mous/new/?college={self.college.pk}&document=other.html"
+        (field,) = (f for f in self.screen(address)["fields"] if f["name"] == "document")
+        self.assertEqual((field["kept"], "value" in field), ("", False))
+        self.send(address, {
             "reference": "MOU-9", "title": "Labs", "status": "draft", "starts_on": self.today,
             "expires_on": self.ahead(365)})
         self.assertEqual(MoU.objects.get().document.name, "")
@@ -77,9 +83,7 @@ class DocumentTests(CrmTestCase):
         url = reverse("edit", args=["mous", mou.pk])
 
         def save(**extra):
-            form = self.client.get(url).context["form"]
-            data = {n: form[n].value() or "" for n in form.fields if n != "document"}
-            self.assertEqual(self.client.post(url, {**data, **extra}).status_code, 302)
+            self.assertEqual(self.send(url, {**self.filled(self.screen(url)), **extra})["go"], mou.get_absolute_url())
             mou.refresh_from_db()
 
         save(title="Labs and library")

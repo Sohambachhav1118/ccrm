@@ -1,11 +1,19 @@
 from datetime import timedelta
+from pathlib import Path
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.test import TestCase
 from django.utils import timezone
 
 from crm.models import College, Contact, Enquiry, Event, EventGuest, FollowUp, MoU, StudentEngagement
+
+
+def written_in_react():
+    """Every fixed sentence React adds around the data, with line breaks evened out."""
+    files = (Path(settings.BASE_DIR) / "frontend" / "src").rglob("*.js*")
+    return " ".join(" ".join(f.read_text() for f in files).split())
 
 
 class CrmTestCase(TestCase):
@@ -25,6 +33,44 @@ class CrmTestCase(TestCase):
         cls.other = College.objects.create(
             name="Blue Hills College", code="BH01", kind="arts_science", city="Coimbatore", state="Tamil Nadu",
         )
+
+    def screen(self, address, params=None, status=200):
+        """What React is given for the page at this address."""
+        return self.answer(self.client.get(f"/api/screens{address}", params), status)
+
+    def send(self, address, data=None, status=200):
+        """What React is told after posting a form from the page at this address."""
+        return self.answer(self.client.post(f"/api/screens{address}", data), status)
+
+    def answer(self, response, status):
+        self.assertEqual(response.status_code, status, response.content[:500])
+        self.assertEqual(response["Content-Type"], "application/json")
+        return response.json()
+
+    def assertWritten(self, text):
+        self.assertTrue(text in written_in_react(), f"No screen in frontend/src says: {text}")
+
+    def assertNoted(self, answer, text):
+        self.assertIn(text, " ".join(note["text"] for note in answer["notes"]))
+
+    def assertSentBack(self, form, text, field=None):
+        """The form came back with this mistake: beside the field when one is named, else anywhere."""
+        beside = {f["name"]: " ".join(f["errors"]) for f in form["fields"]}
+        self.assertIn(text, beside[field] if field else " ".join([*form["errors"], *beside.values()]))
+
+    def assertShows(self, rows, *records):
+        self.assertEqual([(row["id"], row["to"]) for row in rows], [(r.pk, r.get_absolute_url()) for r in records])
+
+    def filled(self, form):
+        """What a browser would send if the person changed nothing."""
+        kept = {f["name"]: "on" if f["type"] == "checkbox" else f["value"] for f in form["fields"]
+                if f["type"] != "file" and f["value"] is not False}
+        return {**kept, "seen": form["seen"]}
+
+    def column(self, table, heading):
+        """One column of a table, as its cells."""
+        n = [c["text"] for c in table["columns"]].index(heading)
+        return [row["cells"][n] for row in table["rows"]]
 
     def ago(self, days):
         return self.today - timedelta(days=days)
