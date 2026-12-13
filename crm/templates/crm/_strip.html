@@ -1,3 +1,0 @@
-{% if score is None %}<span class="none">Not scored</span>{% else %}<span class="pulse" role="img" aria-label="Pulse {{ score }} out of 100, {{ band }}">
-  <b>{{ score }}</b><span class="strip">{% for f in factors %}<i class="w{{ f.max }}" title="{{ f.label }}: {{ f.points }} of {{ f.max }}. {{ f.reason }}"><u style="width:{{ f.fill }}%"></u></i>{% endfor %}</span>
-</span>{% endif %}

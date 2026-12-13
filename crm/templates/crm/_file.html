@@ -1,2 +1,0 @@
-{% load ccrm %}{% if widget.is_initial %}<span class="kept">{{ widget.value.instance|stored_name }}{% if not widget.required %} <label><input type="checkbox" name="{{ widget.checkbox_name }}" id="{{ widget.checkbox_id }}"{% if widget.attrs.checked %} checked{% endif %}> Remove</label>{% endif %}</span>{% endif %}
-<input type="{{ widget.type }}" name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %}>

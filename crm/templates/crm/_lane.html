@@ -1,7 +1,0 @@
-<div class="lane{% if kind %} {{ kind }}{% endif %}" role="img" aria-label="{{ lane.summary }}">
-  {% for m in planner.months %}<i class="month" style="left:{{ m.left }}%"></i>{% endfor %}
-  {% for s in lane.spans %}<i class="span{% if s.over %} over{% endif %}{% if s.ends %} ends{% endif %}" style="left:{{ s.left }}%;width:{{ s.width }}%"{% if s.text %} title="{{ s.text }}"{% endif %}></i>{% endfor %}
-  {% if lane.quiet %}<i class="quiet" style="left:{{ lane.quiet.left }}%;width:{{ lane.quiet.width }}%"><b>{{ lane.quiet.text }}</b></i>{% endif %}
-  <i class="now" style="left:{{ planner.today_left }}%"></i>
-  {% for m in lane.marks %}<i class="dot {{ m.kind }}" style="left:{{ m.left }}%"{% if m.text %} title="{{ m.text }}"{% endif %}></i>{% endfor %}
-</div>

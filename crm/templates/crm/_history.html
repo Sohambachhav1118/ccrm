@@ -1,6 +1,0 @@
-{% load ccrm %}{% if history is not None %}
-<section><h2>History</h2>
-{% if history %}<ol class="history">{% for entry in history %}
-  <li><time>{{ entry.at|day }}</time><div><p>{% if entry.actor %}{{ entry.actor|person }}{% else %}System{% endif %} <span>{{ entry.action }} this</span></p>{% include "crm/_changes.html" %}</div></li>{% endfor %}</ol>
-{% else %}<p class="none">No changes since the data was loaded</p>{% endif %}
-</section>{% endif %}

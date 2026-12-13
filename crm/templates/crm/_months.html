@@ -1,1 +1,0 @@
-<div class="lane head" aria-hidden="true">{% for m in planner.months %}<span style="left:{{ m.left }}%"><b{% if m.now %} class="covered"{% endif %}>{{ m.first|date:"M" }}</b></span>{% endfor %}<em style="left:{{ planner.today_left }}%">Today</em></div>
