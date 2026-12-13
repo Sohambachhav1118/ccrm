@@ -65,4 +65,4 @@ class LaneTests(CrmTestCase):
     def test_queries_do_not_grow_with_colleges(self):
         with CaptureQueriesContext(connection) as queries:
             planner.overview(planner.Planner(self.today), list(College.objects.all()))
-        self.assertLessEqual(len(queries), 5)
+        self.assertLessEqual(len(queries), 6)

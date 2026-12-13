@@ -25,3 +25,11 @@ def create_roles(using="default", **kwargs):
             group.permissions.set(
                 Permission.objects.using(using).filter(content_type__app_label="crm", codename__in=wanted)
             )
+
+
+def drop_token(instance, **kwargs):
+    """A new password ends API access gained with the old one."""
+    from rest_framework.authtoken.models import Token
+
+    if instance._password is not None:  # set only while a new password is being saved
+        Token.objects.filter(user=instance).delete()

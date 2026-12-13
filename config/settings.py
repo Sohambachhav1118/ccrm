@@ -30,6 +30,8 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "rest_framework",
+    "rest_framework.authtoken",
     "crm",
 ]
 
@@ -107,6 +109,21 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Signed MoUs. There is deliberately no MEDIA_URL: files leave only through a view that checks the role.
+MEDIA_ROOT = os.environ.get("CCRM_MEDIA_ROOT", BASE_DIR / "media")
+
+REST_FRAMEWORK = {
+    # Token first, so that a request with no credentials is answered 401 rather than 403.
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.TokenAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_THROTTLE_RATES": {"token": "10/min"},
+    # How many proxies to believe about the caller's address. Otherwise anyone could invent a new one per guess.
+    "NUM_PROXIES": int(env_flag("CCRM_BEHIND_PROXY")),
+}
 
 if not DEBUG:
     STORAGES = {

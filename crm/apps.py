@@ -1,5 +1,5 @@
 from django.apps import AppConfig
-from django.db.models.signals import post_migrate
+from django.db.models.signals import post_migrate, post_save
 
 
 class CrmConfig(AppConfig):
@@ -12,3 +12,4 @@ class CrmConfig(AppConfig):
 
         audit.connect()
         post_migrate.connect(roles.create_roles, sender=self)
+        post_save.connect(roles.drop_token, sender="auth.User")

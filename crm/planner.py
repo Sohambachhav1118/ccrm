@@ -8,7 +8,7 @@ from datetime import date, datetime, time
 
 from django.utils import timezone
 
-from .models import Event, FollowUp, MoU, StudentEngagement
+from .models import Event, EventGuest, FollowUp, MoU, StudentEngagement, takes_part
 
 MONTHS_BACK, MONTHS_AHEAD = 8, 3
 QUIET_DAYS = 90
@@ -69,7 +69,7 @@ class Planner:
 
 
 def records(planner, colleges):
-    """Everything the planner can draw for these colleges, in four queries however many there are."""
+    """Everything the planner can draw for these colleges, in five queries however many there are."""
     found = defaultdict(lambda: {"contact": [], "event": [], "student": [], "mou": []})
     first, last = (timezone.make_aware(datetime.combine(d, time())) for d in (planner.start, planner.end))
 
@@ -86,11 +86,19 @@ def records(planner, colleges):
                     f"{followup.subject}, {'was due' if late else 'due'} {day(followup.due_on)}")
         found[followup.college_id]["contact"].append(mark)
 
-    events = Event.objects.filter(college__in=colleges, starts_at__gte=first, starts_at__lt=last)
-    for event in events.exclude(status="cancelled"):
+    guests = defaultdict(list)
+    for event_id, college_id in EventGuest.objects.filter(
+        college__in=colleges, event__starts_at__gte=first, event__starts_at__lt=last
+    ).values_list("event_id", "college_id"):
+        guests[event_id].append(college_id)
+    events = Event.objects.filter(takes_part(*colleges), starts_at__gte=first, starts_at__lt=last)
+    for event in events.exclude(status="cancelled").select_related("college"):
         on = timezone.localdate(event.starts_at)
         kind = "event" if event.status == Event.Status.COMPLETED else "event-planned"
-        found[event.college_id]["event"].append((on, kind, f"{event.title}, {day(on)}"))
+        # When only a guest was asked for, the host's entry is made but never read.
+        for college_id in (event.college_id, *guests[event.pk]):
+            host = "" if college_id == event.college_id else f", hosted by {event.college}"
+            found[college_id]["event"].append((on, kind, f"{event.title}, {day(on)}{host}"))
 
     programmes = StudentEngagement.objects.filter(college__in=colleges, starts_on__lt=planner.end)
     for item in programmes.exclude(status="cancelled").exclude(ends_on__lt=planner.start):

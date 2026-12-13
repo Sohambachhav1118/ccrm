@@ -10,6 +10,7 @@ admin.site.site_title = "CCRM"
 class RecordAdmin(admin.ModelAdmin):
     list_per_page = 50
     show_full_result_count = False
+    exclude = ("document",)  # signed copies go in through the app, where their contents are checked
 
     def get_list_display(self, request):
         return ("__str__", "updated_at") if self.model._meta.model_name == "college" else (

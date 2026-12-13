@@ -5,7 +5,7 @@ from django.contrib.auth.models import Group
 from django.test import TestCase
 from django.utils import timezone
 
-from crm.models import College, Contact, Enquiry, Event, FollowUp, MoU, StudentEngagement
+from crm.models import College, Contact, Enquiry, Event, EventGuest, FollowUp, MoU, StudentEngagement
 
 
 class CrmTestCase(TestCase):
@@ -45,6 +45,9 @@ class CrmTestCase(TestCase):
         starts = timezone.now() + timedelta(days=days)
         return Event.objects.create(**{"college": self.college, "title": "AI hackathon", "kind": "hackathon",
                                        "starts_at": starts, "ends_at": starts + timedelta(hours=3), **kw})
+
+    def guest(self, event, **kw):
+        return EventGuest.objects.create(**{"event": event, "college": self.other, "registered": 30, "attended": 20, **kw})
 
     def engagement(self, **kw):
         return StudentEngagement.objects.create(**{"college": self.college, "title": "Internship", "kind": "internship",

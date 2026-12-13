@@ -3,6 +3,7 @@
 {% block main %}
 <div class="head">
   <h1>{{ area.many }}</h1>
+  <a class="button quiet" href="{% url 'download' area.slug %}{% querystring page=None %}">{% icon "download" %}Download CSV</a>
   {% if can_add %}<a class="button" href="{% url 'create' area.slug %}{% if for_college %}?college={{ for_college.pk }}{% endif %}">{% icon "plus" %}Add {{ area.one|midsentence }}</a>{% endif %}
 </div>
 <p class="facts"><span>{{ area.intro }}</span></p>

@@ -10,7 +10,9 @@ from datetime import timedelta
 from django.db.models import Max, Sum
 from django.utils import timezone
 
-from .models import EXPIRY_WARNING_DAYS, College, Enquiry, Event, FollowUp, MoU, StudentEngagement
+from .models import (
+    EXPIRY_WARNING_DAYS, College, Enquiry, Event, FollowUp, MoU, StudentEngagement, takes_part,
+)
 
 STRONG, STEADY = 70, 45
 SLOW_ENQUIRY_DAYS = 7
@@ -37,7 +39,7 @@ def plan(subject, kind, **links):
 def recent_contact(college, today, open_followups):
     # The last time the two sides actually dealt with each other.
     last_followup = college.followups.filter(status=FollowUp.Status.DONE).aggregate(d=Max("completed_on"))["d"]
-    last_event = college.events.filter(status=Event.Status.COMPLETED).aggregate(d=Max("starts_at"))["d"]
+    last_event = Event.objects.filter(takes_part(college.pk), status=Event.Status.COMPLETED).aggregate(d=Max("starts_at"))["d"]
     dates = [d for d in (last_followup, last_event and timezone.localdate(last_event)) if d]
     action = None
     if not any(f.due_on >= today for f in open_followups):

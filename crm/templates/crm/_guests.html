@@ -1,0 +1,9 @@
+<section><div class="subhead"><h2>Colleges taking part</h2>{% if can_change %}<a href="{% url 'guest-add' record.pk %}">Add a college</a>{% endif %}</div>
+<div class="scroll"><table class="guests">
+  <thead><tr><th scope="col">College</th><th scope="col" class="num">Registered</th><th scope="col" class="num">Attended</th>{% if can_change %}<th scope="col"><span class="hidden">Actions</span></th>{% endif %}</tr></thead>
+  <tbody>
+  <tr><th scope="row"><a href="{{ record.college.get_absolute_url }}">{{ record.college }}</a> <span class="none">Host</span></th><td class="num">{{ record.registered }}</td><td class="num">{{ record.attended }}</td>{% if can_change %}<td></td>{% endif %}</tr>
+  {% for g in guests %}<tr><th scope="row"><a href="{{ g.college.get_absolute_url }}">{{ g.college }}</a></th><td class="num">{{ g.registered }}</td><td class="num">{{ g.attended }}</td>
+    {% if can_change %}<td class="acts"><a href="{% url 'guest-edit' record.pk g.pk %}" aria-label="Edit {{ g.college }}">Edit</a><form method="post" action="{% url 'guest-remove' record.pk g.pk %}">{% csrf_token %}<button class="text" aria-label="Remove {{ g.college }}">Remove</button></form></td>{% endif %}</tr>{% endfor %}
+  {% if guests %}<tr class="total-row"><th scope="row">Total</th><td class="num">{{ all_registered }}</td><td class="num">{{ all_attended }}</td>{% if can_change %}<td></td>{% endif %}</tr>{% endif %}
+  </tbody></table></div></section>

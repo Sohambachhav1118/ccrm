@@ -7,7 +7,7 @@ from django.http import Http404
 from django.utils import timezone
 
 from .models import (
-    College, Contact, Enquiry, Event, FollowUp, MoU, StudentEngagement, expiring_mous,
+    College, Contact, Enquiry, Event, FollowUp, MoU, StudentEngagement, expiring_mous, takes_part,
 )
 
 
@@ -37,6 +37,10 @@ class Area:
 
     def rows(self):
         return self.model.objects.filter(self.scope)
+
+    def rows_for(self, college):
+        """This area's rows for one college, counting events it joined as a guest."""
+        return self.rows().filter(takes_part(college.pk) if self.model is Event else Q(college=college))
 
     def allows(self, user, action):
         return user.has_perm(f"crm.{action}_{self.model_name}")
@@ -84,7 +88,8 @@ AREAS = {
                      ("Expires", "expires_on"), ("Standing", "standing")),
             search=("reference", "title", *COLLEGE_SEARCH),
             filters=("status",),
-            fields=("reference", "title", "status", "signed_on", "starts_on", "expires_on", "document_url", "scope"),
+            fields=("reference", "title", "status", "signed_on", "starts_on", "expires_on", "document",
+                    "document_url", "scope"),
             views={
                 "expiring": ("Expiring in 90 days", expiring_mous),
                 "active": ("In force", lambda today: Q(status="signed", starts_on__lte=today, expires_on__gte=today)),

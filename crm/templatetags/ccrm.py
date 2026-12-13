@@ -76,6 +76,12 @@ def band(score):
     return pulse.band(score)
 
 
+@register.filter
+def stored_name(record):
+    """The name of the file that is really kept: a save that failed leaves the new name on the record."""
+    return type(record).objects.values_list("document_name", flat=True).get(pk=record.pk)
+
+
 @register.simple_tag
 def value(record, name):
     """One field of a record, written the way a person would."""
@@ -83,6 +89,10 @@ def value(record, name):
     found = display() if display else getattr(record, name)
     if name in BADGES:
         return badge(found)
+    if name == "document":
+        return format_html(
+            '<a href="{}">{}</a>', reverse("document", args=[record.pk]), record.document_name
+        ) if found else format_html('<span class="none">{}</span>', "Not uploaded")
     if isinstance(found, bool):
         return "Yes" if found else "No"
     if found in (None, ""):

@@ -11,5 +11,6 @@
   <button class="button">Mark done</button>
 </form>{% endif %}
 {% include "crm/_details.html" %}
+{% if guests is not None %}{% include "crm/_guests.html" %}{% endif %}
 {% include "crm/_history.html" %}
 {% endblock %}

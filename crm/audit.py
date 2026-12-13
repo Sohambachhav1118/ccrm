@@ -4,31 +4,41 @@ Queryset.update() and bulk_create() skip signals. Only the demo loader and the s
 """
 from contextvars import ContextVar
 
+from django.contrib.auth.models import AbstractBaseUser
 from django.db.models.signals import post_delete, post_save, pre_save
 
-_actor = ContextVar("actor", default=None)
+_request = ContextVar("request", default=None)
 
-IGNORED = {"id", "created_at", "updated_at", "pulse", "pulse_factors", "pulse_on"}
+IGNORED = {"id", "document_name", "created_at", "updated_at", "pulse", "pulse_factors", "pulse_on"}
 
 
 class ActorMiddleware:
-    """Remembers who is signed in for the length of a request."""
+    """Remembers the request, not the user: an API token is only checked later, inside the view."""
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        token = _actor.set(request.user if request.user.is_authenticated else None)
+        token = _request.set(request)
         try:
             return self.get_response(request)
         finally:
-            _actor.reset(token)
+            _request.reset(token)
+
+
+def actor():
+    user = getattr(_request.get(), "user", None)
+    return user if user is not None and user.is_authenticated else None
 
 
 def shown(obj, field):
+    if field.name == "document":
+        return obj.document_name
     if field.choices:
         return str(getattr(obj, f"get_{field.name}_display")())
     value = getattr(obj, field.name)
+    if isinstance(value, AbstractBaseUser):
+        return value.get_full_name() or value.username
     return "" if value is None else str(value)
 
 
@@ -49,7 +59,7 @@ def write(action, obj, changes):
     from .models import AuditLog
 
     AuditLog.objects.create(
-        actor=_actor.get(),
+        actor=actor(),
         action=action,
         model=obj._meta.model_name,
         object_id=obj.pk,
@@ -60,11 +70,12 @@ def write(action, obj, changes):
 
 def refresh_score(obj):
     from . import pulse
-    from .models import College
+    from .models import College, Event
 
-    college_id = obj.pk if isinstance(obj, College) else obj.college_id
-    college = College.objects.filter(pk=college_id).first()
-    if college:
+    college_ids = [obj.pk if isinstance(obj, College) else obj.college_id]
+    if isinstance(obj, Event) and obj.pk:
+        college_ids += obj.guests.values_list("college_id", flat=True)
+    for college in College.objects.filter(pk__in=college_ids):
         pulse.refresh(college)
 
 

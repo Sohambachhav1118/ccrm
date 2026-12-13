@@ -160,12 +160,16 @@ class AdministrationTests(CrmTestCase):
         self.client.force_login(boss)
 
     def test_every_record_type_opens_for_an_administrator(self):
-        self.contact(), self.mou(), self.event(), self.engagement(), self.enquiry(), self.followup()
+        self.contact(), self.mou(), self.guest(self.event()), self.engagement(), self.enquiry(), self.followup()
         for model in TRACKED:
             base = f"/admin/crm/{model._meta.model_name}/"
             with self.subTest(base):
                 self.assertEqual(self.client.get(base, {"q": "kaveri"}).status_code, 200)
                 self.assertEqual(self.client.get(f"{base}{model.objects.first().pk}/change/").status_code, 200)
+
+    def test_signed_copies_cannot_skip_the_checks_here(self):
+        mou = self.mou()
+        self.assertNotContains(self.client.get(f"/admin/crm/mou/{mou.pk}/change/"), 'name="document"')
 
     def test_bulk_delete_is_audited(self):
         contact = self.contact()

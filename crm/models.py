@@ -1,4 +1,6 @@
 from datetime import timedelta
+from pathlib import PurePath
+from uuid import uuid4
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -11,6 +13,11 @@ from django.utils import timezone
 EXPIRY_WARNING_DAYS = 90
 
 phone_validator = RegexValidator(r"^\+?[0-9][0-9 ()-]{6,18}$", "Enter a phone number, for example +91 98400 12345.")
+
+
+def mou_path(mou, filename):
+    """A random name, so that two files never collide and names cannot be guessed."""
+    return f"mous/{uuid4().hex}{PurePath(filename).suffix.lower()}"
 
 
 class Record(models.Model):
@@ -144,7 +151,11 @@ class MoU(Record):
     signed_on = models.DateField(null=True, blank=True)
     starts_on = models.DateField()
     expires_on = models.DateField()
-    document_url = models.URLField("document link", blank=True, help_text="Where the signed copy is stored.")
+    document = models.FileField(
+        "signed copy", upload_to=mou_path, max_length=200, blank=True, help_text="PDF, Word (.docx), PNG or JPEG, up to 10 MB."
+    )
+    document_name = models.CharField(max_length=200, blank=True, editable=False)
+    document_url = models.URLField("document link", blank=True, help_text="If the signed copy is kept elsewhere.")
     scope = models.TextField(blank=True, help_text="What each side has agreed to do.")
 
     class Meta:
@@ -237,6 +248,36 @@ class Event(Record):
             raise ValidationError({"status": "This has not started yet, so it cannot be completed."})
 
 
+class EventGuest(Record):
+    """Another college taking part in an event. The event itself belongs to the host college."""
+
+    event = models.ForeignKey(Event, models.CASCADE, related_name="guests")
+    college = models.ForeignKey(College, models.PROTECT, related_name="guest_events")
+    registered = models.PositiveIntegerField("students registered", default=0)
+    attended = models.PositiveIntegerField("students attended", default=0)
+
+    class Meta:
+        verbose_name = "college taking part"
+        verbose_name_plural = "colleges taking part"
+        ordering = ["college__name", "pk"]
+        constraints = [models.UniqueConstraint(fields=["event", "college"], name="college_takes_part_once")]
+
+    def __str__(self):
+        return f"{self.college} at {self.event}"
+
+    def get_absolute_url(self):
+        return self.event.get_absolute_url()
+
+    def clean(self):
+        if self.event_id and self.college_id == self.event.college_id:
+            raise ValidationError("This college is already the host.")
+
+
+def takes_part(*colleges):
+    """Events that any of these colleges hosts or joins. A subquery, so no event is listed twice."""
+    return Q(college__in=colleges) | Q(pk__in=EventGuest.objects.filter(college__in=colleges).values("event_id"))
+
+
 class StudentEngagement(Record):
     class Kind(models.TextChoices):
         INTERNSHIP = "internship", "Internship"
@@ -286,7 +327,8 @@ class StudentEngagement(Record):
         return self.title
 
     def clean(self):
-        self.check_same_college("event")
+        if self.event and not Event.objects.filter(takes_part(self.college_id), pk=self.event_id).exists():
+            raise ValidationError({"event": "This college did not take part in that event."})
 
 
 class Enquiry(Record):
@@ -453,7 +495,7 @@ class AuditLog(models.Model):
         raise TypeError("Audit entries cannot be deleted.")
 
 
-TRACKED = (College, Contact, MoU, Event, StudentEngagement, Enquiry, FollowUp)
+TRACKED = (College, Contact, MoU, Event, EventGuest, StudentEngagement, Enquiry, FollowUp)
 
 
 def expiring_mous(today):

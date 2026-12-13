@@ -7,17 +7,20 @@ from django.contrib.auth.views import LoginView
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import connection
-from django.db.models import Q, Sum
+from django.db.models import Sum
 from django.db.models.functions import TruncMonth
-from django.http import HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST, require_safe
 
-from . import planner, pulse
+from . import planner, pulse, reports
 from .areas import AREAS, get_area
-from .forms import form_for
-from .models import AuditLog, College, Enquiry, Event, FollowUp, MoU, StudentEngagement, expiring_mous
+from .forms import GuestForm, PeriodForm, form_for
+from .listing import as_seen_by, narrow, search
+from .models import (
+    AuditLog, College, Enquiry, Event, EventGuest, FollowUp, MoU, StudentEngagement, expiring_mous, takes_part,
+)
 
 PAGE_SIZE = 25
 PLANNER_ROWS = 8
@@ -29,29 +32,8 @@ def require(area, user, action):
         raise PermissionDenied
 
 
-def search(rows, fields, text):
-    """Every word must appear somewhere, so "kaveri principal" finds the principal at Kaveri."""
-    for word in text.replace("\x00", "").split()[:6]:  # Postgres rejects NUL bytes
-        match = Q()
-        for field in fields:
-            match |= Q(**{f"{field}__icontains": word})
-        rows = rows.filter(match)
-    return rows
-
-
 def page_of(request, rows):
     return Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page"))
-
-
-def filter_choices(area):
-    """The dropdowns above a list, as (name, label, [(value, label)])."""
-    form = form_for(area)()
-    for name in area.filters:
-        field = form.fields[name]
-        choices = [("True", "Yes"), ("False", "No")] if name.startswith("is_") else [
-            (str(value), label) for value, label in field.choices if str(value)
-        ]
-        yield name, area.model._meta.get_field(name).verbose_name, choices
 
 
 # Dashboard
@@ -70,11 +52,11 @@ def dashboard(request):
 
     followups = whose(FollowUp.objects.filter(status="open", due_on__lte=today + timedelta(days=7)), "assigned_to")
     mous = whose(MoU.objects.filter(expiring_mous(today)), "college__owner")
-    events = whose(
-        Event.objects.filter(
-            status__in=["planned", "confirmed"], starts_at__range=(timezone.now(), timezone.now() + timedelta(days=30))
-        ), "college__owner",
+    events = Event.objects.filter(
+        status__in=["planned", "confirmed"], starts_at__range=(timezone.now(), timezone.now() + timedelta(days=30))
     )
+    if mine:
+        events = events.filter(takes_part(*College.objects.filter(owner=me).values_list("pk", flat=True)))
     enquiries = whose(Enquiry.objects.exclude(status="closed"), "assigned_to")
     partners = whose(College.objects.filter(stage="partner"), "owner")
     care = list(partners.order_by("pulse", "pk")[:PLANNER_ROWS])
@@ -130,45 +112,57 @@ def students_by_month(today, engagements):
 def record_list(request, slug):
     area = get_area(slug)
     require(area, request.user, "view")
-    params = request.GET
-    rows = area.rows().select_related(*area.related)
-
-    view = params.get("view", area.default_view)
-    if view in area.views:
-        rows = rows.filter(area.views[view][1](timezone.localdate()))
-    else:
-        view = "all"
-    if slug == "colleges" and view == "at_risk":
-        rows = rows.order_by("pulse", "pk")
-
-    college = None
-    if slug != "colleges" and params.get("college", "").isdecimal():
-        college = College.objects.filter(pk=params["college"]).first()
-        rows = rows.filter(college=college) if college else rows.none()
-
-    filters = []
-    for name, label, choices in filter_choices(area):
-        chosen = params.get(name, "")
-        # Anything not on offer is ignored rather than passed to the database.
-        if chosen in dict(choices):
-            rows = rows.filter(**{name: chosen})
-        else:
-            chosen = ""
-        filters.append({"name": name, "label": label, "choices": choices, "chosen": chosen})
-
-    text = params.get("q", "").strip()
-    rows = search(rows, area.search, text)
+    listing = narrow(area, request.GET)
+    page = page_of(request, listing.rows.select_related(*area.related))
+    if listing.college:
+        page.object_list = as_seen_by(listing.college, page.object_list)
     return render(request, "crm/list.html", {
         "area": area,
-        "page": page_of(request, rows),
+        "page": page,
         "views": [("all", "All"), *((key, label) for key, (label, _) in area.views.items())],
-        "view": view,
-        "filters": filters,
-        "filtering": bool(text or any(f["chosen"] for f in filters)),
-        "q": text,
-        "for_college": college,
+        "view": listing.view,
+        "filters": listing.filters,
+        "filtering": listing.filtering,
+        "q": listing.text,
+        "for_college": listing.college,
         "can_add": area.allows(request.user, "add"),
     })
+
+
+@require_safe
+def record_download(request, slug):
+    """The whole of the list on screen, with the same search and filters."""
+    area = get_area(slug)
+    require(area, request.user, "view")
+    listing = narrow(area, request.GET)
+    return reports.csv_response(slug, reports.list_rows(area, listing.rows, listing.college))
+
+
+@require_safe
+def report(request):
+    require(AREAS["colleges"], request.user, "view")
+    today = timezone.localdate()
+    form = PeriodForm(request.GET if "start" in request.GET else {"start": today - timedelta(days=365), "end": today})
+    period = (form.cleaned_data["start"], form.cleaned_data["end"]) if form.is_valid() else None
+    if period and "download" in request.GET:
+        return reports.csv_response("ccrm-report", reports.summary_rows(*period))
+    return render(request, "crm/report.html", {"form": form, "tables": reports.summary(*period) if period else []},
+                  status=200 if period else 422)
+
+
+def signed_copy(pk):
+    """The only way to a file, used by the screen and the API once each has checked the role."""
+    mou = get_object_or_404(MoU.objects.exclude(document=""), pk=pk)
+    try:
+        return FileResponse(mou.document.open("rb"), as_attachment=True, filename=mou.document_name)
+    except FileNotFoundError:
+        raise Http404("The stored file is missing") from None
+
+
+@require_safe
+def document(request, pk):
+    require(AREAS["mous"], request.user, "view")
+    return signed_copy(pk)
 
 
 @require_safe
@@ -190,6 +184,13 @@ def record_detail(request, slug, pk):
         context["history"] = AuditLog.objects.filter(
             model=area.model_name, object_id=pk
         ).select_related("actor")[:20]
+    if isinstance(record, Event):
+        guests = list(record.guests.select_related("college"))
+        context["guests"] = guests
+        context["all_registered"] = record.registered + sum(g.registered for g in guests)
+        context["all_attended"] = record.attended + sum(g.attended for g in guests)
+        if guests:  # the host's own numbers would read as the total here, and the table below has both
+            context["details"] = [d for d in context["details"] if d[1] not in {"registered", "attended"}]
     if slug != "colleges":
         return render(request, "crm/detail.html", context)
 
@@ -198,8 +199,8 @@ def record_detail(request, slug, pk):
     context["sections"] = [
         {
             "area": other,
-            "rows": other.rows().filter(college=record).select_related(*other.related)[:5],
-            "count": other.rows().filter(college=record).count(),
+            "rows": as_seen_by(record, other.rows_for(record).select_related(*other.related)[:5]),
+            "count": other.rows_for(record).count(),
             "columns": [c for c in other.columns if c[1] != "college"],
             "can_add": other.allows(user, "add"),
         }
@@ -236,15 +237,16 @@ def record_form(request, slug, pk=None):
         college_id = request.GET.get("college", "")
         if not college_id.isdecimal():
             return pick_college(request, area)
-        record = area.model(college=get_object_or_404(College, pk=college_id), **area.fixed)
+        record = area.model(college=get_object_or_404(College, pk=college_id[:20]), **area.fixed)
 
     initial = {}
     if not pk:
         # Suggested next steps arrive as query parameters and only ever pre-fill the form.
-        initial = {name: request.GET[name] for name in area.fields if name in request.GET}
+        # Never the file: a path in a link would otherwise attach something that was never checked.
+        initial = {name: request.GET[name] for name in area.fields if name in request.GET and name != "document"}
         for name in {"assigned_to", "owner"} & set(area.fields):
             initial.setdefault(name, request.user.pk)
-    form = form_for(area)(request.POST or None, instance=record, initial=initial)
+    form = form_for(area)(request.POST or None, request.FILES or None, instance=record, initial=initial)
     if request.method == "POST" and form.is_valid():
         before = score_of(record.college.pk) if record.college.pk else None
         record = form.save()
@@ -265,6 +267,51 @@ def pick_college(request, area):
     text = request.GET.get("q", "").strip()
     rows = search(College.objects.all(), AREAS["colleges"].search, text)
     return render(request, "crm/pick_college.html", {"area": area, "page": page_of(request, rows), "q": text})
+
+
+def guest_form(request, event_pk, pk=None):
+    """Add a college to someone else's event, or correct its numbers."""
+    event = get_object_or_404(Event, pk=event_pk)
+    area = AREAS[event.area]
+    require(area, request.user, "change")
+    if pk:
+        rows = event.guests.select_for_update() if request.method == "POST" else event.guests
+        guest = get_object_or_404(rows, pk=pk)
+    else:
+        college_id = request.GET.get("college", "")
+        others = College.objects.exclude(pk=event.college_id).exclude(guest_events__event=event)
+        if not college_id.isdecimal():
+            text = request.GET.get("q", "").strip()
+            rows = search(others, AREAS["colleges"].search, text)
+            return render(request, "crm/pick_college.html", {
+                "area": area, "page": page_of(request, rows), "q": text, "event": event})
+        guest = EventGuest(event=event, college=get_object_or_404(others, pk=college_id[:20]))
+    form = GuestForm(request.POST or None, instance=guest)
+    if request.method == "POST" and form.is_valid():
+        before = score_of(guest.college_id)
+        form.save()
+        messages.success(request, f"{guest.college} {'saved' if pk else 'added'}")
+        tell_score_change(request, before, guest.college_id)
+        return redirect(event)
+    return render(request, "crm/form.html", {
+        "area": area, "form": form, "college": guest.college, "event": event, "guest": guest,
+        "record": guest if pk else None,  # for the page title
+    }, status=422 if form.errors else 200)
+
+
+@require_POST
+def guest_remove(request, event_pk, pk):
+    event = get_object_or_404(Event, pk=event_pk)
+    require(AREAS[event.area], request.user, "change")
+    guest = get_object_or_404(event.guests.select_related("college"), pk=pk)
+    if event.engagements.filter(college=guest.college_id).exists():
+        messages.error(request, f"{guest.college} has a student programme that came from this, so it cannot be removed")
+        return redirect(event)
+    before = score_of(guest.college_id)
+    guest.delete()
+    messages.success(request, f"{guest.college} removed from this {AREAS[event.area].one.lower()}")
+    tell_score_change(request, before, guest.college_id)
+    return redirect(event)
 
 
 @require_POST

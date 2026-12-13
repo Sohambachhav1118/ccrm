@@ -10,7 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from crm import pulse
-from crm.models import TRACKED, AuditLog, College, Contact, Enquiry, Event, FollowUp, MoU, StudentEngagement
+from crm.models import TRACKED, AuditLog, College, Contact, Enquiry, Event, EventGuest, FollowUp, MoU, StudentEngagement
 
 DEMO_PASSWORD = "ccrm-demo-2026"
 STAFF = (
@@ -190,6 +190,7 @@ class Command(BaseCommand):
                 ))
         for model, rows in ((Contact, contacts), (MoU, mous), (Event, events), (StudentEngagement, engagements)):
             model.objects.bulk_create(rows, batch_size=500)
+        EventGuest.objects.bulk_create(self.guests(colleges, moods, events), batch_size=500)
         primary = {c.college_id: c for c in contacts if c.is_primary}
         for enquiry in enquiries:
             enquiry.contact = primary[enquiry.college_id]
@@ -206,6 +207,18 @@ class Command(BaseCommand):
             if mood == "cared_for" or chance() < 0.4:
                 followups.append(self.followup(college, primary, self.day(0, 20)))
         FollowUp.objects.bulk_create(followups, batch_size=500)
+
+    def guests(self, colleges, moods, events):
+        """Every fourth event is shared. Neglected colleges stay out, or the planner would hide their silence."""
+        joiners = [c for c, mood in zip(colleges, moods) if mood == "cared_for" and c.stage == "partner"]
+        for event in events[::4]:
+            others = [c for c in joiners if c.pk != event.college_id]
+            for college in self.random.sample(others, min(2, len(others))):
+                registered = self.random.randint(10, 60)
+                yield EventGuest(
+                    event=event, college=college, registered=registered,
+                    attended=int(registered * 0.8) if event.status == "completed" else 0,
+                )
 
     def event(self, college, on, done):
         if self.random.random() < 0.5:
