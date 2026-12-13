@@ -1,0 +1,11 @@
+{% load ccrm %}
+<div class="scroll"><table>
+  <thead><tr>{% for heading, name in columns %}<th scope="col"{% if name|is_figure %} class="num"{% endif %}>{{ heading }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in rows %}<tr>{% for heading, name in columns %}
+    {% if forloop.first %}<th scope="row"><a href="{{ row.get_absolute_url }}">{% value row name %}</a></th>
+    {% elif name == "pulse" %}<td>{% strip row %}</td>
+    {% else %}<td{% if name|is_figure %} class="num"{% endif %}>{% value row name %}</td>{% endif %}{% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table></div>

@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% load ccrm %}
+{% block title %}{{ area.many }}{% endblock %}
+{% block main %}
+<div class="head">
+  <h1>{{ area.many }}</h1>
+  {% if can_add %}<a class="button" href="{% url 'create' area.slug %}{% if for_college %}?college={{ for_college.pk }}{% endif %}">{% icon "plus" %}Add {{ area.one|midsentence }}</a>{% endif %}
+</div>
+<p class="facts"><span>{{ area.intro }}</span></p>
+{% if for_college %}<p class="scope">Showing <a href="{{ for_college.get_absolute_url }}">{{ for_college }}</a> only <a href="{% querystring college=None page=None %}">Show every college</a></p>{% endif %}
+{% if views|length > 1 %}<nav class="views" aria-label="Views">{% for key, label in views %}<a href="{% querystring view=key page=None %}"{% if key == view %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav>{% endif %}
+<form class="filters" role="search">
+  <input type="hidden" name="view" value="{{ view }}">
+  {% if for_college %}<input type="hidden" name="college" value="{{ for_college.pk }}">{% endif %}
+  <span class="find">{% icon "search" %}<input type="search" name="q" value="{{ q }}" placeholder="Search {{ area.many|midsentence }}" aria-label="Search {{ area.many|midsentence }}"></span>
+  {% for f in filters %}<select name="{{ f.name }}" aria-label="{{ f.label|capfirst }}"{% if f.chosen %} class="set"{% endif %}><option value="">{{ f.label|capfirst }}: any</option>{% for v, label in f.choices %}<option value="{{ v }}"{% if v == f.chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endfor %}
+  <button class="button quiet">Apply</button>
+  {% if filtering %}<a href="?view={{ view }}{% if for_college %}&amp;college={{ for_college.pk }}{% endif %}">Clear</a>{% endif %}
+</form>
+{% if page.object_list %}
+{% include "crm/_table.html" with rows=page columns=area.columns %}
+{% include "crm/_pages.html" %}
+{% else %}
+<p class="empty">{% if filtering %}Nothing matches this search. Try fewer words or clear the filters.{% elif view != "all" %}Nothing here right now. <a href="{% querystring view='all' page=None %}">See all {{ area.many|midsentence }}</a>{% else %}No {{ area.many|midsentence }} yet{% endif %}</p>
+{% endif %}
+{% endblock %}

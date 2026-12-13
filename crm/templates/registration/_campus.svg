@@ -1,0 +1,40 @@
+<svg class="campus" viewBox="0 0 900 430" width="900" height="430" aria-hidden="true" focusable="false">
+<defs><pattern id="a-off" width="64" height="30" patternUnits="userSpaceOnUse" x="0" y="0"><g fill="#111c3f"><path d="M4 24v-11a4 4 0 0 1 8 0v11z"/><path d="M20 24v-11a4 4 0 0 1 8 0v11z"/><path d="M36 24v-11a4 4 0 0 1 8 0v11z"/><path d="M52 24v-11a4 4 0 0 1 8 0v11z"/></g></pattern><pattern id="a-on" width="64" height="30" patternUnits="userSpaceOnUse" x="0" y="0"><g fill="#fbe9c6"><path d="M4 24v-11a4 4 0 0 1 8 0v11z"/><path d="M20 24v-11a4 4 0 0 1 8 0v11z"/><path d="M52 24v-11a4 4 0 0 1 8 0v11z"/></g></pattern><pattern id="p-off" width="72" height="28" patternUnits="userSpaceOnUse" x="338" y="228"><g fill="#111c3f"><rect x="2" y="8" width="13" height="12"/><rect x="20" y="8" width="13" height="12"/><rect x="38" y="8" width="13" height="12"/><rect x="56" y="8" width="13" height="12"/></g></pattern><pattern id="p-on" width="72" height="28" patternUnits="userSpaceOnUse" x="338" y="228"><g fill="#fbe9c6"><rect x="2" y="8" width="13" height="12"/><rect x="38" y="8" width="13" height="12"/><rect x="56" y="8" width="13" height="12"/></g></pattern></defs>
+<path fill="#6f89c2" d="M0 330c70-36 120-52 190-40s110-46 190-52 120 40 190 34 110-40 180-36 100 30 150 28v166H0z"/>
+<path fill="#4a65a4" d="M0 362c90-30 150-14 230-22s130-40 220-30 140 36 220 24 150-26 230-8v104H0z"/>
+<path fill="#111c3f" d="M0 399h900v31H0z"/>
+<g fill="none" stroke="#14214a" stroke-width="4" stroke-linecap="round"><path d="M296 402q4 -52 0 -104" stroke-width="3.5"/><path d="M296 296q-16 -20 -30 -4" /><path d="M296 296q-18 -8 -26 12" /><path d="M296 296q-10 -18 -12 -22" /><path d="M296 296q16 -20 30 -4" /><path d="M296 296q18 -8 26 12" /><path d="M296 296q10 -18 12 -22" /></g><g fill="none" stroke="#14214a" stroke-width="3.2" stroke-linecap="round"><path d="M318 402q3.2 -39 0 -78" stroke-width="2.8"/><path d="M318 322q-12.8 -16 -24 -3.2" /><path d="M318 322q-14.4 -6.4 -20.8 9.6" /><path d="M318 322q-8 -14.4 -9.6 -17.6" /><path d="M318 322q12.8 -16 24 -3.2" /><path d="M318 322q14.4 -6.4 20.8 9.6" /><path d="M318 322q8 -14.4 9.6 -17.6" /></g><g fill="none" stroke="#14214a" stroke-width="3.6" stroke-linecap="round"><path d="M606 402q3.6 -48 0 -96" stroke-width="3.15"/><path d="M606 304q-14.4 -18 -27 -3.6" /><path d="M606 304q-16.2 -7.2 -23.4 10.8" /><path d="M606 304q-9 -16.2 -10.8 -19.8" /><path d="M606 304q14.4 -18 27 -3.6" /><path d="M606 304q16.2 -7.2 23.4 10.8" /><path d="M606 304q9 -16.2 10.8 -19.8" /></g><g fill="none" stroke="#14214a" stroke-width="3.6" stroke-linecap="round"><path d="M884 402q3.6 -44 0 -88" stroke-width="3.15"/><path d="M884 312q-14.4 -18 -27 -3.6" /><path d="M884 312q-16.2 -7.2 -23.4 10.8" /><path d="M884 312q-9 -16.2 -10.8 -19.8" /><path d="M884 312q14.4 -18 27 -3.6" /><path d="M884 312q16.2 -7.2 23.4 10.8" /><path d="M884 312q9 -16.2 10.8 -19.8" /></g><g fill="#14214a"><path d="M10 402v-23.8h4v23.8z"/><circle cx="12" cy="367.7" r="17"/><circle cx="-1.6" cy="376.2" r="12.24"/><circle cx="25.6" cy="375.35" r="11.9"/></g>
+
+<g><!-- Kaveri Valley: in touch -->
+<path fill="#24376d" d="M30 300h240v100H30z"/><path fill="#1b2b59" d="M24 296h252v7H24z"/>
+<path fill="#1b2b59" d="M24 280h44v120H24zM232 280h44v120h-44z"/><path fill="#1b2b59" d="M28 280c-2.88 -13 7.92 -18.72 18 -26c10.08 7.28 20.88 13 18 26z"/><path stroke="#1b2b59" stroke-width="2" d="M46 256v-11.7"/><path fill="#1b2b59" d="M236 280c-2.88 -13 7.92 -18.72 18 -26c10.08 7.28 20.88 13 18 26z"/><path stroke="#1b2b59" stroke-width="2" d="M254 256v-11.7"/>
+<path fill="#1b2b59" d="M122 186h56v214h-56z"/><path fill="#15224a" d="M117 182h66v7h-66zM117 246h66v5h-66z"/><path fill="#1b2b59" d="M125 182c-4 -21 11 -30.24 25 -42c14 11.76 29 21 25 42z"/><path stroke="#1b2b59" stroke-width="2" d="M150 142v-18.9"/>
+<path fill="url(#a-off)" d="M68 300h54v90H68zM178 300h54v90h-54zM32 300h32v90H32zM240 300h32v90h-32z"/>
+<path class="light l1" fill="url(#a-on)" d="M68 300h54v30H68zM178 330h54v30h-54z"/>
+<path class="light l2" fill="url(#a-on)" d="M68 360h54v30H68zM178 300h54v30h-54zM32 330h32v30H32z"/>
+<path class="light l4" fill="url(#a-on)" d="M68 330h54v30H68zM178 360h54v30h-54zM240 300h32v60h-32z"/>
+<g class="light l3" fill="#fbe9c6"><circle cx="150" cy="217" r="13"/><path d="M140 400v-28a10 10 0 0 1 20 0v28zM144 286v-16a6 6 0 0 1 12 0v16z"/></g>
+<path d="M150 209v8l6 4" fill="none" stroke="#1b2b59" stroke-width="2"/>
+</g>
+
+<g><!-- Blue Hills: in touch -->
+<path fill="#24376d" d="M486 312h98v88h-98z"/><path fill="#1b2b59" d="M482 306h106v7H482z"/>
+<path fill="#1b2b59" d="M334 228h152v172H334z"/><path fill="#15224a" d="M328 221h164v8H328zM346 205h30v16h-30z"/>
+<path fill="#15224a" d="M410 190h26v210h-26z"/><path fill="#15224a" d="M406 185h34v6h-34z"/>
+<path fill="url(#p-off)" d="M338 228h72v168h-72zM440 228h42v168h-42zM490 318h90v78h-90z"/>
+<path class="light l2" fill="url(#p-on)" d="M338 228h72v28h-72zM440 284h42v28h-42zM338 340h72v28h-72z"/>
+<path class="light l3" fill="url(#p-on)" d="M338 284h72v28h-72zM440 228h42v28h-42zM490 340h90v28h-90z"/>
+<path class="light l5" fill="url(#p-on)" d="M338 312h72v28h-72zM440 340h42v28h-42zM490 368h90v28h-90z"/>
+<path class="light l4" fill="#fbe9c6" d="M419 202h8v22h-8zM419 238h8v22h-8zM419 274h8v22h-8zM419 310h8v22h-8zM414 370h18v30h-18z"/>
+</g>
+
+<g><!-- Deccan Lakeside: quiet, so no lights -->
+<path fill="#24376d" d="M630 326h240v74H630z"/><path fill="#1b2b59" d="M624 321h252v7H624z"/>
+<path fill="#1b2b59" d="M686 300h128v100H686zM680 300l70-34 70 34z"/>
+<path fill="#1b2b59" d="M716 244h68v30h-68zM711 240h78v6h-78z"/><path fill="#1b2b59" d="M717 240c-5.28 -25 14.52 -36 33 -50c18.48 14 38.28 25 33 50z"/><path stroke="#1b2b59" stroke-width="2" d="M750 192v-22.5"/>
+<path fill="#15224a" d="M698 308h104v84H698z"/><path fill="#24376d" d="M700 308h8v86h-8zM722 308h8v86h-8zM770 308h8v86h-8zM792 308h8v86h-8z"/>
+<path fill="#111c3f" d="M738 400v-40a12 12 0 0 1 24 0v40zM678 394h144v6H678z"/>
+<path fill="url(#a-off)" d="M640 330h48v60h-48zM816 330h48v60h-48z"/>
+</g>
+<g fill="#111c3f"><path d="M300 402v-15.4h4v15.4z"/><circle cx="302" cy="379.1" r="11"/><circle cx="293.2" cy="384.6" r="7.92"/><circle cx="310.8" cy="384.05" r="7.7"/></g><g fill="#111c3f"><path d="M596 402v-18.2h4v18.2z"/><circle cx="598" cy="375.3" r="13"/><circle cx="587.6" cy="381.8" r="9.36"/><circle cx="608.4" cy="381.15" r="9.1"/></g><g fill="#111c3f"><path d="M674 402v-14h4v14z"/><circle cx="676" cy="381" r="10"/><circle cx="668" cy="386" r="7.2"/><circle cx="684" cy="385.5" r="7"/></g><g fill="none" stroke="#111c3f" stroke-width="2.8" stroke-linecap="round"><path d="M8 402q2.8 -30 0 -60" stroke-width="2.45"/><path d="M8 340q-11.2 -14 -21 -2.8" /><path d="M8 340q-12.6 -5.6 -18.2 8.4" /><path d="M8 340q-7 -12.6 -8.4 -15.4" /><path d="M8 340q11.2 -14 21 -2.8" /><path d="M8 340q12.6 -5.6 18.2 8.4" /><path d="M8 340q7 -12.6 8.4 -15.4" /></g>
+</svg>

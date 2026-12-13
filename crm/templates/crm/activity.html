@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% load ccrm %}
+{% block title %}Activity log{% endblock %}
+{% block main %}
+<div class="head"><h1>Activity log</h1></div>
+<p class="facts"><span>Every record added, changed or deleted, and who did it</span></p>
+<form class="filters" role="search"><span class="find">{% icon "search" %}<input type="search" name="q" value="{{ q }}" placeholder="Record or person" aria-label="Record or person"></span><button class="button quiet">Apply</button>{% if q %}<a href="{% url 'activity' %}">Clear</a>{% endif %}</form>
+{% if page.object_list %}<ol class="history">{% for entry in page %}
+<li><time>{{ entry.at|day }}</time><div><p>{% if entry.actor %}{{ entry.actor|person }}{% else %}System{% endif %} <span>{{ entry.action }}</span> {{ entry.object_label }}</p>{% include "crm/_changes.html" %}</div></li>{% endfor %}</ol>
+{% include "crm/_pages.html" %}{% else %}<p class="empty">{% if q %}Nothing matches this search{% else %}No changes recorded yet{% endif %}</p>{% endif %}
+{% endblock %}

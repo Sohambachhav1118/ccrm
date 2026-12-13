@@ -1,0 +1,51 @@
+{% extends "base.html" %}{% load ccrm %}
+{% block title %}Today{% endblock %}
+{% block main %}
+<div class="head">
+  <h1>{{ today|date:"j F" }} <span>{{ today|date:"l" }}</span></h1>
+  <nav class="switch" aria-label="Whose work"><a href="?"{% if not mine %} aria-current="true"{% endif %}>Everyone</a><a href="?who=me"{% if mine %} aria-current="true"{% endif %}>Mine</a></nav>
+  {% if can_plan %}<a class="button" href="{% url 'create' 'followups' %}">{% icon "plus" %}Add follow-up</a>{% endif %}
+</div>
+
+<ul class="figures">
+  <li{% if overdue_count %} class="alert"{% endif %}><a href="{% url 'list' 'followups' %}?view=overdue"><b>{{ overdue_count }}</b>follow-up{{ overdue_count|pluralize }} overdue</a></li>
+  <li><a href="{% url 'list' 'enquiries' %}"><b>{{ enquiry_count }}</b>open enquir{{ enquiry_count|pluralize:"y,ies" }}</a></li>
+  <li><a href="{% url 'list' 'mous' %}?view=expiring"><b>{{ mou_count }}</b>MoU{{ mou_count|pluralize }} ending within 90 days</a></li>
+  <li><a href="#events"><b>{{ event_count }}</b>event{{ event_count|pluralize }} in the next 30 days</a></li>
+</ul>
+
+<section class="planner">
+  <div class="subhead"><h2>Partner year</h2><span>Weakest first, {{ planner.start|date:"M Y" }} to {{ planner.last|date:"M Y" }}</span>
+    <a href="{% url 'list' 'colleges' %}?view=partners">All {{ partner_count }} partner{{ partner_count|pluralize }}</a></div>
+  {% if care %}
+  <div class="row top"><span></span><span title="Relationship pulse, out of 100">Pulse</span>{% include "crm/_months.html" %}<span></span></div>
+  <ol>{% for item in care %}
+    <li class="row">
+      <p class="who"><a href="{{ item.college.get_absolute_url }}">{{ item.college }}</a><span>{% if item.step %}{{ item.step.reason }}{% else %}{{ item.college.pulse_factors.0.reason }}{% endif %}</span></p>
+      <b class="score{% if item.college.pulse < 45 %} low{% endif %}" aria-label="Pulse {{ item.college.pulse }} of 100">{{ item.college.pulse }}</b>
+      {% include "crm/_lane.html" with lane=item.lane %}
+      <p class="next">{% if item.step and can_plan %}<a href="{% step_url item.college item.step %}">{{ item.step.action.subject }}</a>{% elif item.college.pulse < 100 and not item.step %}<span>Next step planned</span>{% endif %}</p>
+    </li>{% endfor %}</ol>
+  {% include "crm/_legend.html" %}
+  {% else %}<p class="none">No partner colleges to score yet</p>{% endif %}
+</section>
+
+<div class="pair">
+  <div>
+    <section><div class="subhead"><h2>Follow-ups due</h2><a href="{% url 'list' 'followups' %}?view=week">Next 7 days</a></div>
+      <ul class="rows">{% for f in followups %}<li><time datetime="{{ f.due_on|date:'Y-m-d' }}"{% if f.is_overdue %} class="late"{% endif %}>{{ f.due_on|due }}</time><p><a href="{{ f.get_absolute_url }}">{{ f.subject }}</a><span>{{ f.college }}</span></p><span class="by">{{ f.assigned_to|person }}</span></li>{% empty %}<li class="none">Nothing due in the next 7 days</li>{% endfor %}</ul></section>
+    <section id="events"><div class="subhead"><h2>Coming up on campus</h2><span>Next 30 days</span></div>
+      <ul class="rows">{% for e in events %}<li><time datetime="{{ e.starts_at|date:'c' }}">{{ e.starts_at|date:"D j M" }}</time><p><a href="{{ e.get_absolute_url }}">{{ e.title }}</a><span>{{ e.college }}</span></p><span class="by">{{ e.get_kind_display }}</span></li>{% empty %}<li class="none">No events or workshops scheduled</li>{% endfor %}</ul></section>
+  </div>
+  <div>
+    <section><div class="subhead"><h2>Open enquiries</h2><a href="{% url 'list' 'enquiries' %}">All {{ enquiry_count }}</a></div>
+      <ul class="rows short">{% for e in enquiries %}<li><p><a href="{{ e.get_absolute_url }}">{{ e.subject }}</a><span>{{ e.college }}</span></p><span class="by">{% if e.days_open %}{{ e.days_open }} day{{ e.days_open|pluralize }}{% else %}Today{% endif %}</span></li>{% empty %}<li class="none">Every enquiry is closed</li>{% endfor %}</ul></section>
+    <section><div class="subhead"><h2>MoUs ending soon</h2><a href="{% url 'list' 'mous' %}?view=expiring">All {{ mou_count }}</a></div>
+      <ul class="rows short">{% for m in mous %}<li><p><a href="{{ m.get_absolute_url }}">{{ m.reference }}</a><span>{{ m.college }}</span></p><span class="by">{{ m.days_left }} day{{ m.days_left|pluralize }} left</span></li>{% empty %}<li class="none">No agreement ends soon</li>{% endfor %}</ul></section>
+    <section><div class="subhead"><h2>Students taking part</h2><span>Last 12 months</span></div>
+      <p class="total"><b>{{ student_total|floatformat:"0g" }}</b> in programmes started since {{ months.0.month|date:"F Y" }}</p>
+      <ol class="bars">{% for m in months %}<li tabindex="0" aria-label="{{ m.month|date:'F Y' }}: {{ m.total }} students"><span class="tip" aria-hidden="true">{{ m.month|date:"M Y" }}: {{ m.total }}</span><i aria-hidden="true" style="height:{{ m.height }}%"{% if forloop.last %} class="current"{% endif %}></i></li>{% endfor %}</ol>
+      <p class="axis" aria-hidden="true"><span>{{ months.0.month|date:"M Y" }}</span><span>This month</span></p></section>
+  </div>
+</div>
+{% endblock %}

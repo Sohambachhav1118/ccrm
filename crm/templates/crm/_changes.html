@@ -1,0 +1,1 @@
+{% if entry.action == "changed" %}<dl>{% for name, before, after in entry.changes %}<div><dt>{{ name|capfirst }}</dt><dd><del>{{ before|default:"Empty"|truncatechars:80 }}</del> <span>to</span> <ins>{{ after|default:"Empty"|truncatechars:80 }}</ins></dd></div>{% endfor %}</dl>{% endif %}

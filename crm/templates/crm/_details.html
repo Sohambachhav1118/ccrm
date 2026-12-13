@@ -1,0 +1,2 @@
+{% load ccrm %}
+<dl class="details">{% for label, name in details %}<div><dt>{{ label|capfirst }}</dt><dd>{% value record name %}</dd></div>{% endfor %}</dl>

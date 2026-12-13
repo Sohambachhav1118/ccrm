@@ -1,0 +1,5 @@
+<nav class="pages" aria-label="Pages">
+  <span>{% if page.paginator.count %}{{ page.start_index }} to {{ page.end_index }} of {{ page.paginator.count }}{% endif %}</span>
+  {% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">Previous</a>{% endif %}
+  {% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">Next</a>{% endif %}
+</nav>

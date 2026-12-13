@@ -1,0 +1,39 @@
+{% load static ccrm %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · CCRM</title>
+  <link rel="preload" href="{% static 'crm/fonts/instrument-sans-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'crm/app.css' %}">
+  <link rel="icon" href="{% static 'crm/icon.svg' %}" type="image/svg+xml">
+</head>
+<body{% if user.is_authenticated %} class="app"{% endif %}>
+<a class="skip" href="#main">Skip to content</a>
+{% if user.is_authenticated %}
+<header class="side">
+  <a class="brand" href="{% url 'dashboard' %}">{% include "crm/_mark.html" %}CCRM</a>
+  <form class="find" action="{% url 'list' 'colleges' %}" role="search">
+    {% icon "search" %}<input type="search" name="q" placeholder="Find a college" aria-label="Find a college">
+  </form>
+  <nav aria-label="Main">
+    <a href="{% url 'dashboard' %}"{% if request.resolver_match.url_name == 'dashboard' %} aria-current="page"{% endif %}>{% icon "calendar-days" %}Today</a>
+    {% for group, items in nav_groups.items %}<h2>{{ group }}</h2>
+    {% for item in items %}<a href="{% url 'list' item.slug %}"{% if area.slug == item.slug %} aria-current="page"{% endif %}>{% icon item.icon %}{{ item.many }}</a>
+    {% endfor %}{% endfor %}
+    {% if perms.crm.view_auditlog or user.is_staff %}<h2>Oversight</h2>{% endif %}
+    {% if perms.crm.view_auditlog %}<a href="{% url 'activity' %}"{% if request.resolver_match.url_name == 'activity' %} aria-current="page"{% endif %}>{% icon "history" %}Activity log</a>{% endif %}
+    {% if user.is_staff %}<a href="{% url 'admin:index' %}">{% icon "settings" %}Administration</a>{% endif %}
+  </nav>
+  <div class="me">
+    <p><strong>{{ user|person }}</strong><span>{% if user.is_superuser %}Administrator{% else %}{% for group in user.groups.all %}{{ group.name }}{% empty %}No role yet{% endfor %}{% endif %}</span></p>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button aria-label="Sign out" title="Sign out">{% icon "log-out" %}</button></form>
+  </div>
+</header>
+{% endif %}
+<main id="main">
+  {% if messages %}<div class="notes" role="status">{% for message in messages %}<p class="note {{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
+  {% block main %}{% endblock %}
+</main>
+</body>
+</html>

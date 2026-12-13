@@ -1,0 +1,17 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · CCRM</title>
+  <link rel="stylesheet" href="{% static 'crm/app.css' %}">
+</head>
+<body>
+<main class="alone">
+  {% include "crm/_mark.html" %}
+  <h1>{% block heading %}{% endblock %}</h1>
+  <p>{% block text %}{% endblock %}</p>
+  <p><a class="button" href="/">Go to Today</a></p>
+</main>
+</body>
+</html>

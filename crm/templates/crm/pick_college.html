@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% load ccrm %}
+{% block title %}Add {{ area.one|midsentence }}{% endblock %}
+{% block main %}
+<div class="narrow">
+<p class="crumb"><a href="{% url 'list' area.slug %}">{{ area.many }}</a></p>
+<h1>Which college is this {{ area.one|midsentence }} for?</h1>
+<form class="filters" role="search"><span class="find">{% icon "search" %}<input type="search" name="q" value="{{ q }}" placeholder="Name, code or city" aria-label="Name, code or city" autofocus></span><button class="button quiet">Find</button></form>
+{% if page.object_list %}<ul class="rows picks">{% for c in page %}<li><a href="?college={{ c.pk }}">{{ c.name }}<span>{{ c.city }}</span></a></li>{% endfor %}</ul>
+{% include "crm/_pages.html" %}
+{% else %}<p class="empty">No college matches. {% if perms.crm.add_college %}<a href="{% url 'create' 'colleges' %}">Add a college</a> first.{% else %}Ask a manager to add it.{% endif %}</p>{% endif %}
+</div>
+{% endblock %}

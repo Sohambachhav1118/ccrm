@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% load ccrm %}
+{% block title %}Sign in{% endblock %}
+{% block main %}
+<div class="door">
+  <div class="signin">
+    <p class="brand">{% include "crm/_mark.html" %}CCRM</p>
+    <div>
+      <h1>See which colleges have gone quiet</h1>
+      <p>MoUs, visits, workshops and promises to every partner college, on one year planner</p>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        {% if form.errors %}<p class="note error" role="alert">That username and password do not match an active account.</p>{% endif %}
+        <label for="id_username">Username</label>{{ form.username }}
+        <label for="id_password">Password</label>{{ form.password }}
+        <button class="button">Sign in</button>
+      </form>
+      {% if demo_accounts %}<p class="demo">Demo: {% for name in demo_accounts %}<a href="?as={{ name }}">{{ name|capfirst }}</a>{% endfor %}</p>{% endif %}
+    </div>
+  </div>
+  <figure class="sample" role="img" aria-label="Three example campuses at dusk. Two have their lights on and regular contact on the year planner below. The third, Deccan Lakeside, is dark: nobody has been in touch for 169 days and its MoU has ended.">
+    {% include "registration/_campus.svg" %}
+    <ul class="names" aria-hidden="true">{% for name, said, lane in samples %}<li>{{ name }}<span>{{ said }}</span></li>{% endfor %}</ul>
+    <div class="planner solo" aria-hidden="true">
+      <div class="row top"><span></span>{% include "crm/_months.html" %}</div>
+      <ol>{% for name, said, lane in samples %}<li class="row"><p class="who">{{ name }}</p>{% include "crm/_lane.html" %}</li>{% endfor %}</ol>
+    </div>
+  </figure>
+</div>
+{% endblock %}
